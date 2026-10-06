@@ -322,7 +322,10 @@ if (content === "clear") {
     return;
   }
 
-  clearConversation(message.author.id);
+  clearConversation(
+  message.guild.id,
+  message.author.id
+);
 
   await message.reply(
     "🧠 Conversation memory cleared successfully! 🐧🔥"
@@ -373,41 +376,57 @@ if (content === "knowledge") {
 }
 
     // AI CHAT
-  const isQuestion =
-    message.content.trim().endsWith("?") ||
-    content.startsWith("tell me") ||
-    content.startsWith("explain") ||
-    content.startsWith("what is") ||
-    content.startsWith("what are") ||
-    content.startsWith("who is") ||
-    content.startsWith("how does") ||
-    content.startsWith("how do") ||
-    content.startsWith("why") ||
-    content.startsWith("can you") ||
-    content.startsWith("could you") ||
-    content.startsWith("do you") ||
-    content.startsWith("does") ||
-    content.startsWith("is") ||
-    content.startsWith("are") ||
-    content.includes("pengu rebels") ||
-    content.includes("pengu collection") ||
-    content.includes("pengu") ||
-    content.includes("penguin") ||
-    content.includes("hedera") ||
-    content.includes("nft") ||
-    content.includes("collection") ||
-    content.includes("project") ||
-    content.includes("rebel") ||
-    content.includes("traits") ||
-    content.includes("outfits") ||
-    content.includes("accessories") ||
-    content.includes("community") ||
-    content.includes("web3") ||
-    content.includes("blockchain") ||
-    content.includes("mint") ||
-    content.includes("supply") ||
-    content.includes("roadmap") ||
-    content.includes("utility");
+let isReplyToPengu = false;
+
+if (message.reference?.messageId) {
+  try {
+    const referencedMessage = await message.fetchReference();
+
+    if (referencedMessage.author.id === client.user.id) {
+      isReplyToPengu = true;
+    }
+  } catch (error) {
+    console.log("⚠️ Could not fetch referenced message.");
+  }
+}
+
+const isQuestion =
+  isReplyToPengu ||
+  message.mentions.has(client.user) ||
+  message.content.trim().endsWith("?") ||
+  content.startsWith("tell me") ||
+  content.startsWith("explain") ||
+  content.startsWith("what is") ||
+  content.startsWith("what are") ||
+  content.startsWith("who is") ||
+  content.startsWith("how does") ||
+  content.startsWith("how do") ||
+  content.startsWith("why") ||
+  content.startsWith("can you") ||
+  content.startsWith("could you") ||
+  content.startsWith("do you") ||
+  content.startsWith("does") ||
+  content.startsWith("is") ||
+  content.startsWith("are") ||
+  content.includes("pengu rebels") ||
+  content.includes("pengu collection") ||
+  content.includes("pengu") ||
+  content.includes("penguin") ||
+  content.includes("hedera") ||
+  content.includes("nft") ||
+  content.includes("collection") ||
+  content.includes("project") ||
+  content.includes("rebel") ||
+  content.includes("traits") ||
+  content.includes("outfits") ||
+  content.includes("accessories") ||
+  content.includes("community") ||
+  content.includes("web3") ||
+  content.includes("blockchain") ||
+  content.includes("mint") ||
+  content.includes("supply") ||
+  content.includes("roadmap") ||
+  content.includes("utility");
 
   if (isQuestion) {
     try {
@@ -415,7 +434,10 @@ if (content === "knowledge") {
 
 await message.channel.sendTyping();
 
-const history = getConversation(message.author.id);
+const history = getConversation(
+  message.guild.id,
+  message.author.id
+);
 
 const answer = await askAI(
   message.content,
@@ -425,16 +447,18 @@ const answer = await askAI(
 
       if (answer) {
   addMessage(
-    message.author.id,
-    "user",
-    message.content
-  );
+  message.guild.id,
+  message.author.id,
+  "user",
+  message.content
+);
 
   addMessage(
-    message.author.id,
-    "assistant",
-    answer
-  );
+  message.guild.id,
+  message.author.id,
+  "assistant",
+  answer
+);
 
   await message.channel.send(answer);
 }

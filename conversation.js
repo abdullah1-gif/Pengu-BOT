@@ -2,16 +2,22 @@ const conversations = new Map();
 
 const MAX_MESSAGES = 10;
 
-export function getConversation(userId) {
-  if (!conversations.has(userId)) {
-    conversations.set(userId, []);
-  }
-
-  return conversations.get(userId);
+function getConversationKey(guildId, userId) {
+  return `${guildId}:${userId}`;
 }
 
-export function addMessage(userId, role, content) {
-  const history = getConversation(userId);
+export function getConversation(guildId, userId) {
+  const key = getConversationKey(guildId, userId);
+
+  if (!conversations.has(key)) {
+    conversations.set(key, []);
+  }
+
+  return conversations.get(key);
+}
+
+export function addMessage(guildId, userId, role, content) {
+  const history = getConversation(guildId, userId);
 
   history.push({
     role,
@@ -23,6 +29,8 @@ export function addMessage(userId, role, content) {
   }
 }
 
-export function clearConversation(userId) {
-  conversations.delete(userId);
+export function clearConversation(guildId, userId) {
+  const key = getConversationKey(guildId, userId);
+
+  conversations.delete(key);
 }
