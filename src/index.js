@@ -161,29 +161,86 @@ client.on("messageCreate", async (message) => {
 
     // GREETINGS
   const gmMessages = [
-    "Good morning, Rebel! ☀️🐧 Hope you're ready to cause some trouble today!",
-    "Morning, Rebel! ☀️🐧 Let's make today a good one!",
-    "Good morning! 🐧☀️ The rebellion is awake!",
-  ];
+  "Good morning, Rebel! ☀️🐧 Hope you're ready to cause some trouble today!",
+  "Morning, Rebel! ☀️🐧 Let's make today a good one!",
+  "Good morning! 🐧☀️ The rebellion is awake!",
+];
 
-  const gnMessages = [
-    "Good night, Rebel! 🌙🐧 Rest up and recharge!",
-    "Night, Rebel! 🌙🐧 See you in the rebellion tomorrow!",
-    "Good night! 🐧🌙 Time to power down and recharge.",
-  ];
+const gnMessages = [
+  "Good night, Rebel! 🌙🐧 Rest up and recharge!",
+  "Night, Rebel! 🌙🐧 See you in the rebellion tomorrow!",
+  "Good night! 🐧🌙 Time to power down and recharge.",
+];
 
-  const dayMessages = {
-    monday: "Happy Monday, Rebels! 🐧🔥 New week, new rebellion!",
-    tuesday: "Happy Tuesday, Rebel! 🐧🔥 Keep the energy going!",
-    wednesday: "Happy Wednesday! 🐧💙 Halfway through the week!",
-    thursday: "Happy Thursday, Rebels! 🐧🔥 Almost there!",
-    friday: "Happy Friday, Rebel! 🐧🎉 Weekend energy is here!",
-    saturday: "Happy Saturday! 🐧🔥 Time to enjoy the rebellion!",
-    sunday: "Happy Sunday, Rebels! 🐧💙 Recharge and get ready for another week!",
-  };
+const dayMessages = {
+  monday: "Happy Monday, Rebels! 🐧🔥 New week, new rebellion!",
+  tuesday: "Happy Tuesday, Rebel! 🐧🔥 Keep the energy going!",
+  wednesday: "Happy Wednesday! 🐧💙 Halfway through the week!",
+  thursday: "Happy Thursday, Rebels! 🐧🔥 Almost there!",
+  friday: "Happy Friday, Rebel! 🐧🎉 Weekend energy is here!",
+  saturday: "Happy Saturday! 🐧🔥 Time to enjoy the rebellion!",
+  sunday: "Happy Sunday, Rebels! 🐧💙 Recharge and get ready for another week!",
+};
 
-  const randomMessage = (messages) =>
-    messages[Math.floor(Math.random() * messages.length)];
+const randomMessage = (messages) =>
+  messages[Math.floor(Math.random() * messages.length)];
+
+// GM
+if (
+  content.startsWith("good morning") ||
+  content === "gm" ||
+  content.startsWith("gm ")
+) {
+  await message.channel.send({
+    content: randomMessage(gmMessages),
+    files: ["./assets/greetings/gm.png"],
+  });
+  return;
+}
+
+// GN
+if (
+  content.startsWith("good night") ||
+  content === "gn" ||
+  content.startsWith("gn ")
+) {
+  await message.channel.send({
+    content: randomMessage(gnMessages),
+    files: ["./assets/greetings/gn.png"],
+  });
+  return;
+}
+
+// Morning
+if (content === "morning" || content.startsWith("morning ")) {
+  await message.channel.send({
+    content: randomMessage(gmMessages),
+    files: ["./assets/greetings/gm.png"],
+  });
+  return;
+}
+
+// Days
+for (const [day, response] of Object.entries(dayMessages)) {
+  if (
+    content.startsWith(`happy ${day}`) ||
+    content.startsWith(`good ${day}`)
+  ) {
+    await message.channel.send(response);
+    return;
+  }
+}
+
+// Weekend
+if (
+  content.startsWith("happy weekend") ||
+  content.startsWith("good weekend")
+) {
+  await message.channel.send(
+    "Happy weekend, Rebels! 🐧🔥 Enjoy it and keep the rebellion going!"
+  );
+  return;
+}
 
   // GOOD MORNING
     // GOOD MORNING
