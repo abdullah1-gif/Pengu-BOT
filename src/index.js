@@ -13,6 +13,10 @@ import {
 } from "../conversation.js";
 import fs from "fs";
 
+const AI_COOLDOWN = 10 * 1000;
+
+const aiCooldowns = new Map();
+
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
@@ -432,6 +436,88 @@ if (content === "knowledge") {
   return;
 }
 
+// DISCORD CHANNEL CONTEXT
+async function getMentionedChannelContext(message) {
+  const mentionedChannel = message.mentions.channels.first();
+
+  if (!mentionedChannel) {
+    return null;
+  }
+
+  try {
+    const userText = message.content.toLowerCase();
+
+    let messageLimit = 10;
+
+    if (
+      userText.includes("latest announcement") ||
+      userText.includes("latest message") ||
+      userText.includes("newest announcement") ||
+      userText.includes("newest message")
+    ) {
+      messageLimit = 1;
+    } else if (
+      userText.includes("latest announcements") ||
+      userText.includes("recent announcements") ||
+      userText.includes("recent messages")
+    ) {
+      messageLimit = 3;
+    }
+
+    const messages = await mentionedChannel.messages.fetch({
+      limit: messageLimit,
+    });
+
+    const sortedMessages = [...messages.values()]
+      .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+
+    if (sortedMessages.length === 0) {
+      return `The channel #${mentionedChannel.name} has no recent messages available.`;
+    }
+
+    const channelMessages = sortedMessages
+  .map((msg) => {
+    const author = msg.author?.username || "Unknown User";
+
+    const messageDate = new Date(
+      msg.createdTimestamp
+    ).toLocaleString("en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Karachi",
+    });
+
+    const content = msg.content?.trim();
+
+    if (!content) {
+      return `[${messageDate}] [${author}] [No text content]`;
+    }
+
+    return `[${messageDate}] [${author}] ${content}`;
+  })
+  .join("\n\n");
+
+    return `
+DISCORD CHANNEL CONTEXT
+
+Channel: #${mentionedChannel.name}
+
+The user asked about the latest/recent activity in this channel.
+
+Only use the following ${sortedMessages.length} most recent message(s):
+
+${channelMessages}
+`;
+  } catch (error) {
+    console.error(
+      `❌ Could not read channel #${mentionedChannel.name}:`,
+      error.message
+    );
+
+    return `I could not access the recent messages from #${mentionedChannel.name}.`;
+  }
+}
+
     // AI CHAT
 let isReplyToPengu = false;
 
@@ -451,6 +537,7 @@ const isQuestion =
   isReplyToPengu ||
   message.mentions.has(client.user) ||
   message.content.trim().endsWith("?") ||
+  message.mentions.channels.size > 0 ||
   content.startsWith("tell me") ||
   content.startsWith("explain") ||
   content.startsWith("what is") ||
@@ -485,6 +572,25 @@ const isQuestion =
   content.includes("roadmap") ||
   content.includes("utility");
 
+const userId = message.author.id;
+const now = Date.now();
+
+const lastAIRequest = aiCooldowns.get(userId);
+
+if (lastAIRequest && now - lastAIRequest < AI_COOLDOWN) {
+  const remainingSeconds = Math.ceil(
+    (AI_COOLDOWN - (now - lastAIRequest)) / 1000
+  );
+
+  await message.channel.send(
+    `🐧 Easy Rebel! Give me ${remainingSeconds}s before asking me another question.`
+  );
+
+  return;
+}
+
+aiCooldowns.set(userId, now);
+
   if (isQuestion) {
     try {
       const knowledge = getProjectKnowledge();
@@ -496,8 +602,14 @@ const history = getConversation(
   message.author.id
 );
 
+const channelContext = await getMentionedChannelContext(message);
+
+const aiQuestion = channelContext
+  ? `${message.content}\n\n${channelContext}`
+  : message.content;
+
 const answer = await askAI(
-  message.content,
+  aiQuestion,
   knowledge,
   history
 );

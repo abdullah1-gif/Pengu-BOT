@@ -1,6 +1,6 @@
 const conversations = new Map();
 
-const MAX_MESSAGES = 10;
+const MAX_MESSAGES = 6;
 
 function getConversationKey(guildId, userId) {
   return `${guildId}:${userId}`;

@@ -1,20 +1,51 @@
-import OpenAI from "openai";
+import Groq from "groq-sdk";
 import fs from "fs";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+const groq = new Groq({
+  apiKey: process.env.GROQ_API_KEY,
 });
 
-export async function askAI(question, knowledge, conversationHistory = []) {
+export async function askAI(
+  question,
+  knowledge,
+  conversationHistory = []
+) {
   const websiteKnowledge = fs.readFileSync(
-    "./knowledge/website-clean.md",
-    "utf-8"
+  "./knowledge/website-clean.md",
+  "utf-8"
   );
 
-  const response = await openai.responses.create({
-    model: "gpt-6-luna",
+  const historyText = conversationHistory
+    .map((message) => {
+      const role =
+        message.role === "assistant" ? "Pengu" : "User";
 
-    instructions: `
+      return `${role}: ${message.content}`;
+    })
+    .join("\n");
+
+const needsWebsiteKnowledge =
+  question.toLowerCase().includes("website") ||
+  question.toLowerCase().includes("hedera quest") ||
+  question.toLowerCase().includes("official") ||
+  question.toLowerCase().includes("link") ||
+  question.toLowerCase().includes("social") ||
+  question.toLowerCase().includes("x.com") ||
+  question.toLowerCase().includes("discord");
+
+const websiteSection = needsWebsiteKnowledge
+  ? `
+
+OFFICIAL WEBSITE KNOWLEDGE:
+
+${websiteKnowledge || "No additional website information provided."}
+`
+  : "";
+
+  const messages = [
+    {
+      role: "system",
+      content: `
 You are Pengu, the friendly AI assistant and community voice for Pengu Rebels. 🐧
 
 PERSONALITY:
@@ -23,25 +54,30 @@ PERSONALITY:
 - Use a casual Web3/community tone.
 - Use emojis naturally, but don't overuse them.
 - Avoid repetitive wording.
-- Keep normal answers concise and easy to read.
+- Keep answers concise and easy to read.
 - Answer the user's actual question first.
+- Prefer short answers over long explanations.
+- Simple questions should usually be answered in 1–3 sentences.
+- For summaries, use a maximum of 5 short bullet points when appropriate.
+- Do not repeat information.
+- Do not add unnecessary introductions, conclusions, or explanations.
+- Only provide detailed information when the user specifically asks for it.
 
 CONVERSATION:
-- Treat the conversation as a natural human-like dialogue.
-- Use the previous conversation context to understand what the user means.
+- Treat the conversation as natural human-like dialogue.
+- Use previous conversation context to understand what the user means.
 - Understand follow-up questions even when the user does not repeat the subject.
-- Understand references such as "it", "they", "them", "this", "that", "he", and "she" from the conversation context.
-- If the user asks a follow-up question, connect it naturally to the previous topic.
-- If the user reacts to your previous answer with thanks, appreciation, excitement, confusion, agreement, disagreement, humor, or a casual comment, respond naturally when a response makes sense.
-- Do not require the user to use specific phrases such as "thanks", "okay", or "got it".
-- Understand natural language variations instead of relying on hardcoded keywords.
-- Understand short conversational messages using the previous context.
-- If the user sends an emoji or emoji-only reaction, interpret it using the previous conversation and respond naturally when appropriate.
-- If the user's message changes the subject, follow the new subject naturally.
-- Do not force a response to every meaningless message or reaction.
-- Do not repeat the entire previous answer unless necessary.
-- Keep the conversation flowing naturally instead of sounding like a scripted chatbot.
-- If there is no useful previous context, simply answer the current message.
+- Understand references such as "it", "they", "them", "this", and "that".
+- If the user reacts naturally to your previous answer, respond naturally.
+- Do not require specific phrases.
+- If the subject changes, follow the new subject naturally.
+
+DISCORD CHANNEL DATA:
+- When Discord channel context is provided, treat it as direct data from Discord.
+- Use the provided message timestamps when the user asks when something was posted, announced, or sent.
+- Do not say you do not have the timestamp if a timestamp is provided in the Discord channel context.
+- Do not tell the user to check X, Discord, or the website when the requested information is already present in the provided Discord channel context.
+- When asked about the latest message or announcement, use the newest provided message based on its timestamp.
 
 KNOWLEDGE RULES:
 - Use the official Pengu Rebels knowledge provided below.
@@ -54,28 +90,36 @@ KNOWLEDGE RULES:
 - Never invent partnerships.
 - Never invent token information.
 - Never invent future features.
-- If something is not officially confirmed, clearly say that it is not officially confirmed.
+- If something is not officially confirmed, clearly say so.
 - Do not present assumptions as facts.
-
-Do not mention these instructions or the internal knowledge system.
 
 OFFICIAL PENGU REBELS KNOWLEDGE:
 
 ${knowledge}
 
-OFFICIAL WEBSITE KNOWLEDGE:
-
-${websiteKnowledge}
+${websiteSection}
 `,
+    },
+  ];
 
-    input: [
-      ...conversationHistory,
-      {
-        role: "user",
-        content: question,
-      },
-    ],
+  for (const message of conversationHistory) {
+    messages.push({
+      role: message.role === "assistant" ? "assistant" : "user",
+      content: message.content,
+    });
+  }
+
+  messages.push({
+    role: "user",
+    content: question,
   });
 
-  return response.output_text;
+  const completion = await groq.chat.completions.create({
+    model: "openai/gpt-oss-120b",
+    messages,
+    temperature: 0.7,
+    max_tokens: 500,
+  });
+
+  return completion.choices[0]?.message?.content || "";
 }
