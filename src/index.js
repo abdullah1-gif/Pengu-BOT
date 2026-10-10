@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { Client, GatewayIntentBits } from "discord.js";
+import { Client, GatewayIntentBits, Events } from "discord.js";
 import {
   getProjectKnowledge,
   searchKnowledge,
@@ -23,24 +23,158 @@ const client = new Client({
     GatewayIntentBits.GuildMembers,
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildMessageReactions,
   ],
 });
+
+
+const SERVER_STATS_CHANNELS = {
+  all: "1539195497376522311",
+  members: "1539195501147197491",
+  bots: "1539195505165340693",
+};
+
+async function updateServerStats(guild) {
+  try {
+    await guild.members.fetch();
+
+    const totalMembers = guild.memberCount;
+    const botCount = guild.members.cache.filter(
+      (member) => member.user.bot
+    ).size;
+    const humanCount = totalMembers - botCount;
+
+    const stats = [
+      [SERVER_STATS_CHANNELS.all, `👥 All Pengus: ${totalMembers}`],
+      [SERVER_STATS_CHANNELS.members, `👤 Real Rebels: ${humanCount}`],
+      [SERVER_STATS_CHANNELS.bots, `🤖 Bots: ${botCount}`],
+    ];
+
+    for (const [channelId, name] of stats) {
+      const channel = await guild.channels.fetch(channelId);
+
+      if (!channel || !channel.manageable) {
+        console.log(`⚠️ Cannot update stats channel: ${channelId}`);
+        continue;
+      }
+
+      if (channel.name !== name) {
+        await channel.setName(name, "Updating server member statistics");
+      }
+    }
+
+    console.log(
+      `📊 Server stats updated: ${totalMembers} total, ${humanCount} humans, ${botCount} bots`
+    );
+  } catch (error) {
+    console.error("❌ Server stats update failed:", error.message);
+  }
+}
+
+
+client.on("guildMemberAdd", async (member) => {
+  await updateServerStats(member.guild);
+});
+
+client.on("guildMemberRemove", async (member) => {
+  await updateServerStats(member.guild);
+});
+
+
+
+client.on("guildMemberAdd", async (member) => {
+  await updateServerStats(member.guild);
+
+  try {
+    await member.send(
+      `🐧 Welcome to Pengu Rebels, ${member.user.username}!\n\n` +
+      `To get access to the server, please visit <#${VERIFY_CHANNEL_ID}> ` +
+      `and react with ${VERIFY_EMOJI} to receive the **Rebel Access** role.`
+    );
+  } catch (error) {
+    console.log(`⚠️ Could not DM ${member.user.tag}. Their DMs may be closed.`);
+  }
+});
+
 
 // ================================
 // BOT READY
 // ================================
 
-client.once("clientReady", () => {
+client.once("clientReady", async () => {
   console.log(`🐧 Pengu is online as ${client.user.tag}`);
 
   const knowledge = getProjectKnowledge();
 
   console.log("🧠 Pengu Rebels knowledge loaded!");
 
+  
+const verifyChannel = await client.channels
+  .fetch(VERIFY_CHANNEL_ID)
+  .catch(() => null);
+
+if (verifyChannel?.guild) {
+  try {
+    await setupVerificationMessage(verifyChannel.guild);
+  } catch (error) {
+    console.error("❌ Verification setup failed:", error.message);
+  }
+} else {
+  console.error("❌ Verification channel not found. Check its ID and bot permissions.");
+}
+
   if (!knowledge) {
     console.log("❌ Knowledge file is empty or could not be loaded.");
   }
+  updateServerStats(client.guilds.cache.first());
 });
+
+// ================================
+// Verification MESSAGE
+// ================================
+
+const VERIFY_CHANNEL_ID = "1539192252016889866";
+const REBEL_ACCESS_ROLE_ID = "1538870003426660482";
+const VERIFY_EMOJI = "✅";
+const VERIFY_MESSAGE_MARKER = "PENGU_REBELS_VERIFY_MESSAGE";
+
+
+async function setupVerificationMessage(guild) {
+  const channel = await guild.channels.fetch(VERIFY_CHANNEL_ID);
+
+  if (!channel || !channel.isTextBased()) {
+    throw new Error("Verification channel not found or is not a text channel.");
+  }
+
+  const messages = await channel.messages.fetch({ limit: 50 });
+
+  let verifyMessage = messages.find((message) =>
+    message.author.id === client.user.id &&
+    message.content.includes(VERIFY_MESSAGE_MARKER)
+  );
+
+  if (!verifyMessage) {
+    verifyMessage = await channel.send({
+      content: [
+        "🐧 **Welcome to Pengu Rebels!**",
+        "",
+        "React with ✅ below to verify yourself and receive the **Rebel Access** role.",
+        "",
+        `||${VERIFY_MESSAGE_MARKER}||`,
+      ].join("\n"),
+    });
+  }
+
+  const reaction = verifyMessage.reactions.cache.find(
+    (item) => item.emoji.name === VERIFY_EMOJI
+  );
+
+  if (!reaction) {
+    await verifyMessage.react(VERIFY_EMOJI);
+  }
+
+  console.log("✅ Verification message is ready.");
+}
 
 // ================================
 // WELCOME MESSAGE
@@ -643,6 +777,45 @@ const answer = await askAI(
   }
 
 });
+
+
+client.on(Events.MessageReactionAdd, async (reaction, user) => {
+  try {
+    if (user.bot) return;
+
+    if (reaction.message.partial) {
+      await reaction.message.fetch();
+    }
+
+    if (reaction.message.channelId !== VERIFY_CHANNEL_ID) return;
+    if (reaction.message.author?.id !== client.user.id) return;
+    if (!reaction.message.content.includes(VERIFY_MESSAGE_MARKER)) return;
+    if (reaction.emoji.name !== VERIFY_EMOJI) return;
+
+    const guild = reaction.message.guild;
+    if (!guild) return;
+
+    const member = await guild.members.fetch(user.id);
+    const role = await guild.roles.fetch(REBEL_ACCESS_ROLE_ID);
+
+    if (!role) {
+      console.error("❌ Rebel Access role not found.");
+      return;
+    }
+
+    if (!member.roles.cache.has(role.id)) {
+      await member.roles.add(role, "Completed Pengu Rebels verification");
+    }
+
+    // Remove only the member's reaction; keep Pengu's ✅ reaction.
+    await reaction.users.remove(user.id);
+
+    console.log(`✅ ${user.tag} verified and received Rebel Access.`);
+  } catch (error) {
+    console.error("❌ Verification reaction failed:", error.message);
+  }
+});
+
 
 // ================================
 // LOGIN
