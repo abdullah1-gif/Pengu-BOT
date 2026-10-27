@@ -13,6 +13,13 @@ import {
 } from "../conversation.js";
 import fs from "fs";
 
+import {
+  loadGiveaways,
+  saveGiveaways,
+  endGiveaway,
+} from "./services/giveawayManager.js";
+
+
 const AI_COOLDOWN = 10 * 1000;
 
 const aiCooldowns = new Map();
@@ -96,6 +103,22 @@ client.on("guildMemberAdd", async (member) => {
   }
 });
 
+client.on("shardDisconnect", (event, shardId) => {
+  console.log("🔌 Gateway disconnected:", shardId, event.code);
+});
+
+client.on("shardReconnecting", (shardId) => {
+  console.log("🔄 Gateway reconnecting:", shardId);
+});
+
+client.on("shardResume", (shardId, replayedEvents) => {
+  console.log(
+    "♻️ Gateway resumed:",
+    shardId,
+    "Replayed events:",
+    replayedEvents
+  );
+});
 
 // ================================
 // BOT READY
@@ -127,6 +150,63 @@ if (verifyChannel?.guild) {
     console.log("❌ Knowledge file is empty or could not be loaded.");
   }
   updateServerStats(client.guilds.cache.first());
+
+const giveaways = await loadGiveaways();
+  let activeGiveawayCount = 0;
+
+  for (const giveaway of giveaways) {
+    if (giveaway.status !== "active") continue;
+
+    activeGiveawayCount++;
+
+    const finishIfActive = async () => {
+      try {
+        const latestGiveaways = await loadGiveaways();
+        const latestGiveaway = latestGiveaways.find(
+          item => item.messageId === giveaway.messageId
+        );
+
+        if (latestGiveaway?.status === "active") {
+          await endGiveaway(client, latestGiveaway);
+        }
+      } catch (error) {
+        console.error(
+          `❌ Giveaway ${giveaway.messageId} could not end:`,
+          error
+        );
+      }
+    };
+
+    const delay = giveaway.endAt - Date.now();
+
+    if (delay <= 0) {
+      await finishIfActive();
+    } else {
+      setTimeout(finishIfActive, delay);
+    }
+  }
+
+  console.log(
+    `🎁 Active giveaways restored: ${activeGiveawayCount}`
+  );
+
+const giveawaysToCheck = await loadGiveaways();
+for (const giveaway of giveawaysToCheck) {
+  if (giveaway.status !== "active") continue;
+
+  try {
+    const channel = await client.channels.fetch(giveaway.channelId);
+    const message = await channel.messages.fetch(giveaway.messageId);
+
+    console.log("🔎 OLD GIVEAWAY CHECK:", {
+      messageId: message.id,
+      channelId: channel.id,
+      hasGiveawayReaction: message.reactions.cache.has("🎁"),
+    });
+  } catch (error) {
+    console.log("❌ OLD GIVEAWAY FETCH FAILED:", giveaway.messageId, error.message);
+  }
+}
 });
 
 // ================================
@@ -736,6 +816,31 @@ const history = getConversation(
   message.author.id
 );
 
+const giveawayQuestion =
+  /\b(how many|number of|count of|how much)\b/i.test(message.content) &&
+  /\b(giveaways?|running|active|currently)\b/i.test(message.content);
+
+if (giveawayQuestion && message.guild) {
+  try {
+    const giveaways = await loadGiveaways();
+
+    const activeCount = giveaways.filter(
+      giveaway =>
+        giveaway.status === "active" &&
+        giveaway.guildId === message.guild.id &&
+        giveaway.channelId === message.channel.id
+    ).length;
+
+    await message.reply(
+      `🎁 There ${activeCount === 1 ? "is" : "are"} **${activeCount} active giveaway${activeCount === 1 ? "" : "s"}** in this channel.`
+    );
+
+    return;
+  } catch (error) {
+    console.error("❌ Could not count active giveaways:", error);
+  }
+}
+
 const channelContext = await getMentionedChannelContext(message);
 
 const aiQuestion = channelContext
@@ -816,6 +921,78 @@ client.on(Events.MessageReactionAdd, async (reaction, user) => {
   }
 });
 
+console.log("🧪 Giveaway reaction listener is being registered.");
+
+client.on(Events.MessageReactionAdd, async (reaction, user) => {
+  console.log("🧪 REACTION HANDLER ENTERED");
+  try {
+
+console.log(
+  "🧪 REACTION EVENT FIRED:",
+  reaction.emoji.name,
+  "Message:",
+  reaction.message.id,
+  "User:",
+  user.tag
+);
+
+    if (user.bot) return;
+
+    if (reaction.message.partial) {
+      await reaction.message.fetch();
+    }
+
+console.log(
+  "🔎 Reaction message fetched:",
+  reaction.message.id,
+  "Guild:",
+  reaction.message.guildId
+);
+
+    const giveaways = await loadGiveaways();
+
+    const giveaway = giveaways.find(
+      item =>
+        item.messageId === reaction.message.id &&
+        item.status === "active"
+    );
+
+    if (reaction.emoji.name !== "🎁") return;
+
+if (!giveaway) {
+  console.log("⚠️ Reaction received, but no active giveaway matched:", reaction.message.id);
+  return;
+}
+
+    console.log(`🎁 Giveaway entry reaction received from ${user.tag}.`);
+  } catch (error) {
+    console.error("❌ Giveaway reaction handler failed:", error.message);
+  }
+});
+
+client.on(Events.InteractionCreate, async (interaction) => {
+  if (!interaction.isChatInputCommand()) return;
+
+  if (interaction.commandName === "giveaway") {
+    try {
+      const giveawayCommand = (await import("./commands/giveaway.js")).default;
+      await giveawayCommand.execute(interaction);
+    } catch (error) {
+      console.error("❌ Slash command failed:", error);
+
+      const reply = {
+        content: "❌ Pengu couldn't run this command. Check the hosting logs.",
+        ephemeral: true,
+      };
+
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp(reply).catch(() => {});
+      } else {
+        await interaction.reply(reply).catch(() => {});
+      }
+    }
+  }
+});
 
 // ================================
 // LOGIN
