@@ -295,6 +295,46 @@ client.on("messageCreate", async (message) => {
 
   console.log(`${message.author.tag}: ${message.content}`);
 
+// ROLE & FREE MINT CRITERIA ANNOUNCEMENT
+if (
+  message.mentions.has(client.user) &&
+  /\b(criteria|requirements|free mint|og rebel|pengu-list|\bwl\b)\b/i.test(message.content) &&
+  /\b(what|which|exact|tell|explain|how)\b/i.test(message.content)
+) {
+  await message.channel.send(
+    `🐧 **PENGU REBELS — ROLE & FREE MINT CRITERIA**\n\n` +
+
+    `🚨 **IMPORTANT: VERIFY YOURSELF FIRST!**\n` +
+    `Before earning XP, go to <#1565673329312931840> and complete verification by using !verify command. XP eligibility starts after successful verification.\n\n` +
+
+    `🎁 **1. FREE MINT**\n` +
+    `• Level: **10**\n` +
+    `• Active Days: **21 days**\n` +
+    `• Completed Quests: **20**\n\n` +
+
+    `🏆 **2. OG REBEL**\n` +
+    `• Level: **8**\n` +
+    `• Active Days: **14 days**\n` +
+    `• Completed Quests: **12**\n\n` +
+
+    `🐧 **3. PENGU-LIST (WL)**\n` +
+    `• Level: **3**\n` +
+    `• Active Days: **5 days**\n` +
+    `• Completed Quests: **7**\n\n` +
+
+    `📌 **IMPORTANT RULES**\n` +
+    `• An active day only counts when an eligible message successfully earns XP.\n` +
+    `• Free Mint winners are selected by an admin.\n` +
+    `• Free Mint is subject to a maximum cap of **300 awards**.\n` +
+    `• Meeting the requirements does not automatically guarantee a Free Mint award. Final selection is made by the admin.\n\n` +
+
+    `🔥 Stay active, earn XP, complete quests, and keep building the rebellion!\n` +
+    `**Good luck, Rebels! 🐧**`
+  );
+
+  return;
+}
+
     // PENGU REBELS KNOWLEDGE
   if (
     content.includes("what is pengu rebels") ||

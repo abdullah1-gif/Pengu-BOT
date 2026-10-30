@@ -41,7 +41,11 @@
     "endAt": 1791660203445,
     "requiredRoleId": null,
     "requiredLevel": null,
-    "status": "active"
+    "status": "ended",
+    "winnerIds": [
+      "1193627650183409707"
+    ],
+    "endedAt": 1793355881764
   },
   {
     "guildId": "1538819141245337610",
@@ -53,7 +57,11 @@
     "endAt": 1791660863298,
     "requiredRoleId": null,
     "requiredLevel": null,
-    "status": "active"
+    "status": "ended",
+    "winnerIds": [
+      "1193627650183409707"
+    ],
+    "endedAt": 1793355883657
   },
   {
     "guildId": "1538819141245337610",
@@ -65,6 +73,10 @@
     "endAt": 1791661414023,
     "requiredRoleId": null,
     "requiredLevel": null,
-    "status": "active"
+    "status": "ended",
+    "winnerIds": [
+      "1193627650183409707"
+    ],
+    "endedAt": 1793355885582
   }
 ]
